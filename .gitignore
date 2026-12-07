@@ -1,0 +1,22 @@
+# Compiled Java & build outputs
+*.class
+*.jar
+*.war
+bin/
+build/
+target/
+out/
+
+# VS Code & IDEs
+.vscode/
+.idea/
+*.iml
+
+# Environment & local secrets
+.env
+*.properties
+!application.example.properties
+
+# OS files
+.DS_Store
+Thumbs.db
