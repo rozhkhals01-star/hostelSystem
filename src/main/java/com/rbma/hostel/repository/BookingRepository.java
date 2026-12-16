@@ -74,6 +74,18 @@ public class BookingRepository {
                 + "WHERE booking_id = ? AND status = 'PENDING'", bedId, LocalDateTime.now(), bookingId) == 1;
     }
 
+    /** Guests in the InHouse superstate (CHECKED_IN or PAYMENT_DUE). */
+    public List<Booking> findInHouse() {
+        return db.query(SELECT + "WHERE b.status IN ('CHECKED_IN', 'PAYMENT_DUE') ORDER BY r.room_number, bd.bed_number",
+                BookingRepository::map);
+    }
+
+    /** SD-2 message 6: the booking becomes COMPLETED and the check-out date is stored (US-06 AC3). */
+    public boolean markCompleted(String bookingId) {
+        return db.update("UPDATE booking SET status = 'COMPLETED', check_out_date = ? "
+                + "WHERE booking_id = ? AND status IN ('CHECKED_IN', 'PAYMENT_DUE')", LocalDateTime.now(), bookingId) == 1;
+    }
+
     private static Booking map(ResultSet rs) throws SQLException {
         Booking b = new Booking();
         b.setBookingId(rs.getString("booking_id"));

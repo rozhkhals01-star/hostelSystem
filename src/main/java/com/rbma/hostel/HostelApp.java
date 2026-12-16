@@ -6,6 +6,7 @@ import com.rbma.hostel.controller.RoomController;
 import com.rbma.hostel.db.Database;
 import com.rbma.hostel.db.DatabaseInitializer;
 import com.rbma.hostel.repository.BedRepository;
+import com.rbma.hostel.repository.BillingRepository;
 import com.rbma.hostel.repository.BookingRepository;
 import com.rbma.hostel.repository.RoomRepository;
 import com.rbma.hostel.repository.StaffRepository;
@@ -54,7 +55,8 @@ public class HostelApp {
 
         // ----- bookings, check-in, check-out (US-01, US-06, US-11, US-12, US-13, US-16) -----
         BookingRepository bookingRepo = new BookingRepository(db);
-        BookingService bookingService = new BookingService(db, bookingRepo, bedRepo);
+        BillingRepository billingRepo = new BillingRepository(db);
+        BookingService bookingService = new BookingService(db, bookingRepo, bedRepo, billingRepo);
         new BookingController(bookingService).register(router);
 
         new HttpApp(router, sessions).start(config.getInt("server.port", 8080));

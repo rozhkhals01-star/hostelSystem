@@ -48,6 +48,11 @@ public class BedRepository {
                 + "AND active = TRUE", bedId) == 1;
     }
 
+    /** SD-2 message 8: frees the bed at check-out. */
+    public void markAvailable(int bedId) {
+        db.update("UPDATE bed SET status = 'AVAILABLE' WHERE bed_id = ?", bedId);
+    }
+
     private static Bed map(ResultSet rs) throws SQLException {
         Bed bed = new Bed();
         bed.setBedId(rs.getInt("bed_id"));

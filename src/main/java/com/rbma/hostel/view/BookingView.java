@@ -58,9 +58,13 @@ public final class BookingView {
         if (b.getCancelledAt() != null) {
             html.append(row(b.isNoShow() ? "No-show" : "Cancelled", Html.dateTime(b.getCancelledAt())));
         }
+        html.append(row("Balance due", Html.money(b.getBalance())));
         html.append("</dl><div class=\"actions\">");
         if (b.isPending()) {
             html.append(post("/bookings/" + id + "/check-in", "Check in", "primary", null));
+        }
+        if (b.isInHouse()) {
+            html.append(post("/bookings/" + id + "/check-out", "Check out", "primary", "Check out this guest?"));
         }
         html.append("</div></section>");
         html.append("</div>");

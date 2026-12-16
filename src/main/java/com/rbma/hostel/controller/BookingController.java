@@ -30,6 +30,7 @@ public class BookingController {
         router.get("/bookings/{id}", Access.STAFF, this::showBooking);
         router.get("/dashboard", Access.STAFF, this::getPendingCheckIns);
         router.post("/bookings/{id}/check-in", Access.STAFF, this::checkIn);
+        router.post("/bookings/{id}/check-out", Access.STAFF, this::checkOut);
     }
 
     // ---------- US-11 ----------
@@ -73,7 +74,8 @@ public class BookingController {
         } catch (DateTimeParseException e) {
             date = LocalDate.now();
         }
-        return Response.html(DashboardView.render(req, date, bookingService.findPendingCheckIns(date)));
+        return Response.html(DashboardView.render(req, date, bookingService.findPendingCheckIns(date),
+                bookingService.findInHouse()));
     }
 
     /** SD-1 messages 9-21. */
@@ -82,6 +84,18 @@ public class BookingController {
             Booking b = bookingService.checkInGuest(id(req));
             req.flash("success", "Checked in " + b.getGuestName() + ": bed " + b.getBedNumber() + " (room "
                     + b.getRoomNumber() + ").");
+        } catch (BusinessException e) {
+            req.flash("error", e.getMessage());
+        }
+        return Response.redirect(back(req, "/bookings/" + id(req)));
+    }
+
+    // ---------- US-06 (SD-2) ----------
+
+    private Response checkOut(Request req) {
+        try {
+            Booking b = bookingService.checkOutGuest(id(req));
+            req.flash("success", b.getGuestName() + " checked out. Bed " + b.getBedNumber() + " is available again.");
         } catch (BusinessException e) {
             req.flash("error", e.getMessage());
         }

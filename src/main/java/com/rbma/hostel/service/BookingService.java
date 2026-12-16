@@ -6,7 +6,10 @@ import com.rbma.hostel.domain.Booking;
 import com.rbma.hostel.domain.BookingStatus;
 import com.rbma.hostel.domain.Guest;
 import com.rbma.hostel.repository.BedRepository;
+import com.rbma.hostel.repository.BillingRepository;
 import com.rbma.hostel.repository.BookingRepository;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.security.SecureRandom;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -27,11 +30,14 @@ public class BookingService {
     private final Database db;
     private final BookingRepository bookingRepo;
     private final BedRepository bedRepo;
+    private final BillingRepository billingRepo;
 
-    public BookingService(Database db, BookingRepository bookingRepo, BedRepository bedRepo) {
+    public BookingService(Database db, BookingRepository bookingRepo, BedRepository bedRepo,
+                          BillingRepository billingRepo) {
         this.db = db;
         this.bookingRepo = bookingRepo;
         this.bedRepo = bedRepo;
+        this.billingRepo = billingRepo;
     }
 
     // ---------- US-11 create booking (UC-04) ----------
@@ -99,6 +105,7 @@ public class BookingService {
         String id = bookingId == null ? "" : bookingId.trim().toUpperCase();
         Booking booking = bookingRepo.findById(id)
                 .orElseThrow(() -> new BusinessException("NOT_FOUND", "Booking " + id + " was not found."));
+        booking.setBalance(billingRepo.getBalance(id));
         return booking;
     }
 
@@ -147,6 +154,35 @@ public class BookingService {
                 }
             }
             throw new BusinessException("NO_BED", "No beds available");
+        });
+    }
+
+    // ---------- US-06 check-out (UC-10, SD-2) ----------
+
+    /** Guests in house with their current balance (dashboard). */
+    public List<Booking> findInHouse() {
+        List<Booking> bookings = bookingRepo.findInHouse();
+        for (Booking b : bookings) {
+            b.setBalance(billingRepo.getBalance(b.getBookingId()));
+        }
+        return bookings;
+    }
+
+    /** SD-2 message 3. Allowed only when the balance is zero (guard [balance == 0]). */
+    public Booking checkOutGuest(String bookingId) {
+        return db.inTransaction(() -> {
+            Booking booking = getBooking(bookingId);
+            if (!booking.isInHouse()) {
+                throw new BusinessException("NOT_IN_HOUSE", "Only checked-in guests can be checked out.");
+            }
+            BigDecimal balance = billingRepo.getBalance(booking.getBookingId());
+            if (balance.signum() > 0) {
+                throw new BusinessException("BALANCE_DUE", "Check-out refused: the guest still owes "
+                        + balance.setScale(2, RoundingMode.HALF_UP).toPlainString() + ". Record the payment first.");
+            }
+            bookingRepo.markCompleted(booking.getBookingId());
+            bedRepo.markAvailable(booking.getBedId());
+            return getBooking(booking.getBookingId());
         });
     }
 }
