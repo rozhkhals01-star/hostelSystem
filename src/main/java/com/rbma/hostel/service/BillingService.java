@@ -84,6 +84,18 @@ public class BillingService {
         });
     }
 
+    /**
+     * SD-3 message 3 (getCharges in Figure 9): read-only charges for the guest portal.
+     * Throws ID_NOT_FOUND for an unknown booking ID (US-03 AC2).
+     */
+    public BillingSummary getCharges(String bookingId) {
+        String id = bookingId == null ? "" : bookingId.trim().toUpperCase();
+        Booking booking = bookingRepo.findById(id)
+                .orElseThrow(() -> new BusinessException("ID_NOT_FOUND", "ID not found"));
+        return new BillingSummary(booking.getBookingId(), booking.getGuestName(),
+                billingRepo.findChargesByBooking(id), billingRepo.findPaymentsByBooking(id));
+    }
+
     private void updateStatusFromBalance(String bookingId) {
         BigDecimal balance = billingRepo.getBalance(bookingId);
         bookingRepo.updateStatus(bookingId, balance.signum() > 0 ? BookingStatus.PAYMENT_DUE : BookingStatus.CHECKED_IN);
