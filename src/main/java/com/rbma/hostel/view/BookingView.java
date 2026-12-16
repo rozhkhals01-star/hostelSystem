@@ -66,6 +66,10 @@ public final class BookingView {
         if (b.isPending()) {
             html.append(post("/bookings/" + id + "/check-in", "Check in", "primary", null));
         }
+        if (b.isPending()) {
+            html.append(post("/bookings/" + id + "/cancel", "Cancel booking", "danger", "Cancel this booking?"));
+            html.append(post("/bookings/" + id + "/no-show", "Mark no-show", "danger", "Mark this guest as a no-show?"));
+        }
         if (b.isInHouse()) {
             html.append(post("/bookings/" + id + "/check-out", "Check out", "primary", "Check out this guest?"));
         }

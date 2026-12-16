@@ -185,4 +185,25 @@ public class BookingService {
             return getBooking(booking.getBookingId());
         });
     }
+
+    // ---------- US-12 cancel / no-show (UC-07) ----------
+
+    public Booking cancelBooking(String bookingId) {
+        return cancel(bookingId, false);
+    }
+
+    public Booking markNoShow(String bookingId) {
+        return cancel(bookingId, true);
+    }
+
+    private Booking cancel(String bookingId, boolean noShow) {
+        Booking booking = getBooking(bookingId);
+        if (booking.isInHouse()) {
+            throw new BusinessException("CHECKED_IN", "This guest is already checked in. Use check-out instead.");
+        }
+        if (!booking.isPending() || !bookingRepo.cancel(booking.getBookingId(), noShow)) {
+            throw new BusinessException("NOT_PENDING", "Only pending bookings can be cancelled.");
+        }
+        return getBooking(booking.getBookingId());
+    }
 }

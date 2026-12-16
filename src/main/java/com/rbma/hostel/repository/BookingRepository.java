@@ -91,6 +91,12 @@ public class BookingRepository {
         db.update("UPDATE booking SET status = ? WHERE booking_id = ?", status, bookingId);
     }
 
+    /** US-12: PENDING -> CANCELLED, storing the cancellation date. */
+    public boolean cancel(String bookingId, boolean noShow) {
+        return db.update("UPDATE booking SET status = 'CANCELLED', cancelled_at = ?, no_show = ? "
+                + "WHERE booking_id = ? AND status = 'PENDING'", LocalDateTime.now(), noShow, bookingId) == 1;
+    }
+
     private static Booking map(ResultSet rs) throws SQLException {
         Booking b = new Booking();
         b.setBookingId(rs.getString("booking_id"));

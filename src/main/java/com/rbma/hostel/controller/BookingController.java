@@ -36,6 +36,8 @@ public class BookingController {
         router.post("/bookings/{id}/check-out", Access.STAFF, this::checkOut);
         router.post("/bookings/{id}/charges", Access.STAFF, this::addCharge);
         router.post("/bookings/{id}/payments", Access.STAFF, this::recordPayment);
+        router.post("/bookings/{id}/cancel", Access.STAFF, this::cancel);
+        router.post("/bookings/{id}/no-show", Access.STAFF, this::noShow);
     }
 
     // ---------- US-11 ----------
@@ -124,6 +126,28 @@ public class BookingController {
         try {
             billingService.recordPayment(id(req), req.param("amount"), req.param("method"));
             req.flash("success", "Payment recorded.");
+        } catch (BusinessException e) {
+            req.flash("error", e.getMessage());
+        }
+        return Response.redirect("/bookings/" + id(req));
+    }
+
+    // ---------- US-12 ----------
+
+    private Response cancel(Request req) {
+        try {
+            bookingService.cancelBooking(id(req));
+            req.flash("success", "Booking cancelled. It is no longer in the check-in list.");
+        } catch (BusinessException e) {
+            req.flash("error", e.getMessage());
+        }
+        return Response.redirect("/bookings/" + id(req));
+    }
+
+    private Response noShow(Request req) {
+        try {
+            bookingService.markNoShow(id(req));
+            req.flash("success", "Marked as no-show. The booking is cancelled.");
         } catch (BusinessException e) {
             req.flash("error", e.getMessage());
         }
