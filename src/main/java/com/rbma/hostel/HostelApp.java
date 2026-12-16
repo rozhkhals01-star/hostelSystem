@@ -1,10 +1,13 @@
 package com.rbma.hostel;
 
+import com.rbma.hostel.controller.AuthController;
 import com.rbma.hostel.db.Database;
 import com.rbma.hostel.db.DatabaseInitializer;
-import com.rbma.hostel.web.Access;
+import com.rbma.hostel.repository.StaffRepository;
+import com.rbma.hostel.security.PasswordHasher;
+import com.rbma.hostel.service.AuthService;
+import com.rbma.hostel.view.ErrorView;
 import com.rbma.hostel.web.HttpApp;
-import com.rbma.hostel.web.Response;
 import com.rbma.hostel.web.Router;
 import com.rbma.hostel.web.SessionManager;
 
@@ -28,8 +31,14 @@ public class HostelApp {
 
         Router router = new Router();
         SessionManager sessions = new SessionManager(30);
-        router.get("/", Access.PUBLIC, req -> Response.html(
-                "<h1>Hostel Management System</h1><p>The web layer is working.</p>"));
+
+        // ----- page layout and style sheet, access and security (US-07, US-08, NFR-07) -----
+        router.staticResource("/style.css", "/static/style.css", "text/css; charset=utf-8");
+        router.setErrorPageRenderer(ErrorView::render);
+        StaffRepository staffRepo = new StaffRepository(db);
+        AuthService authService = new AuthService(staffRepo, new PasswordHasher());
+        authService.createDefaultAccountsIfEmpty();
+        new AuthController(authService).register(router);
 
         new HttpApp(router, sessions).start(config.getInt("server.port", 8080));
     }
