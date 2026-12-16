@@ -1,5 +1,7 @@
 package com.rbma.hostel;
 
+import com.rbma.hostel.db.Database;
+import com.rbma.hostel.db.DatabaseInitializer;
 import com.rbma.hostel.web.Access;
 import com.rbma.hostel.web.HttpApp;
 import com.rbma.hostel.web.Response;
@@ -19,6 +21,10 @@ public class HostelApp {
     }
 
     public void start() throws Exception {
+        // ----- database (layer 4) -----
+        Database db = new Database(config.get("db.url", ""), config.get("db.user", "root"),
+                config.get("db.password", ""), config.getInt("db.poolSize", 10));
+        new DatabaseInitializer(db).initialise();
 
         Router router = new Router();
         SessionManager sessions = new SessionManager(30);
