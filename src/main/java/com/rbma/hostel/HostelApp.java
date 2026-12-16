@@ -1,11 +1,15 @@
 package com.rbma.hostel;
 
 import com.rbma.hostel.controller.AuthController;
+import com.rbma.hostel.controller.RoomController;
 import com.rbma.hostel.db.Database;
 import com.rbma.hostel.db.DatabaseInitializer;
+import com.rbma.hostel.repository.BedRepository;
+import com.rbma.hostel.repository.RoomRepository;
 import com.rbma.hostel.repository.StaffRepository;
 import com.rbma.hostel.security.PasswordHasher;
 import com.rbma.hostel.service.AuthService;
+import com.rbma.hostel.service.RoomService;
 import com.rbma.hostel.view.ErrorView;
 import com.rbma.hostel.web.HttpApp;
 import com.rbma.hostel.web.Router;
@@ -39,6 +43,11 @@ public class HostelApp {
         AuthService authService = new AuthService(staffRepo, new PasswordHasher());
         authService.createDefaultAccountsIfEmpty();
         new AuthController(authService).register(router);
+
+        // ----- rooms and beds (US-02, US-09, US-10) -----
+        RoomRepository roomRepo = new RoomRepository(db);
+        BedRepository bedRepo = new BedRepository(db);
+        new RoomController(new RoomService(db, roomRepo, bedRepo)).register(router);
 
         new HttpApp(router, sessions).start(config.getInt("server.port", 8080));
     }
