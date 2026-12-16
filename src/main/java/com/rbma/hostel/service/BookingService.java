@@ -206,4 +206,13 @@ public class BookingService {
         }
         return getBooking(booking.getBookingId());
     }
+
+    // ---------- US-16 search ----------
+
+    public List<Booking> search(String term) {
+        if (term == null || term.isBlank()) {
+            return List.of();
+        }
+        return bookingRepo.search(term.trim());
+    }
 }

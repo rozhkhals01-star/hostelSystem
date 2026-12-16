@@ -97,6 +97,14 @@ public class BookingRepository {
                 + "WHERE booking_id = ? AND status = 'PENDING'", LocalDateTime.now(), noShow, bookingId) == 1;
     }
 
+    /** US-16: exact booking ID or part of the guest's name. */
+    public List<Booking> search(String term) {
+        String like = "%" + term.toLowerCase().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+        return db.query(SELECT + "WHERE b.booking_id = ? OR LOWER(g.full_name) LIKE ? "
+                + "ORDER BY b.arrival_date DESC, b.created_at DESC LIMIT 100", BookingRepository::map,
+                term.toUpperCase(), like);
+    }
+
     private static Booking map(ResultSet rs) throws SQLException {
         Booking b = new Booking();
         b.setBookingId(rs.getString("booking_id"));

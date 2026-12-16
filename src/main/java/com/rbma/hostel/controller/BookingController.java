@@ -38,6 +38,7 @@ public class BookingController {
         router.post("/bookings/{id}/payments", Access.STAFF, this::recordPayment);
         router.post("/bookings/{id}/cancel", Access.STAFF, this::cancel);
         router.post("/bookings/{id}/no-show", Access.STAFF, this::noShow);
+        router.get("/bookings/search", Access.STAFF, this::search);
     }
 
     // ---------- US-11 ----------
@@ -152,6 +153,13 @@ public class BookingController {
             req.flash("error", e.getMessage());
         }
         return Response.redirect("/bookings/" + id(req));
+    }
+
+    // ---------- US-16 ----------
+
+    private Response search(Request req) {
+        String term = req.param("q");
+        return Response.html(BookingView.search(req, term, bookingService.search(term)));
     }
 
     /** The booking ID from the URL, cleaned so it is safe to use in a redirect. */

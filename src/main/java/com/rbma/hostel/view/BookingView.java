@@ -8,6 +8,7 @@ import com.rbma.hostel.domain.Payment;
 import com.rbma.hostel.service.BillingSummary;
 import com.rbma.hostel.web.Html;
 import com.rbma.hostel.web.Request;
+import java.util.List;
 
 /** Booking pages: new booking (US-11), booking details and actions, search (US-16). */
 public final class BookingView {
@@ -119,6 +120,36 @@ public final class BookingView {
         }
         html.append("</section></div>");
         return html.toString();
+    }
+
+    /** US-16: search by booking ID or part of the guest's name. */
+    public static String search(Request req, String term, List<Booking> results) {
+        StringBuilder html = new StringBuilder("<h1>Search bookings</h1>")
+            .append("<form class=\"inline-fields card\" method=\"get\" action=\"/bookings/search\">")
+            .append("<label>Booking ID or guest name <input name=\"q\" value=\"").append(esc(term))
+            .append("\" autofocus></label><button class=\"primary\">Search</button></form>");
+        if (!term.isEmpty()) {
+            if (results.isEmpty()) {
+                html.append("<div class=\"alert info\">No bookings found</div>");
+            } else {
+                html.append(table(results));
+            }
+        }
+        return Layout.page(req, "Search", html.toString());
+    }
+
+    /** A list of bookings with a link to each one. */
+    public static String table(List<Booking> bookings) {
+        StringBuilder html = new StringBuilder("<table><thead><tr><th>Booking</th><th>Guest</th><th>Arrival</th>")
+            .append("<th>Bed</th><th>Status</th></tr></thead><tbody>");
+        for (Booking b : bookings) {
+            html.append("<tr><td><a href=\"/bookings/").append(esc(b.getBookingId())).append("\">")
+                .append(esc(b.getBookingId())).append("</a></td><td>").append(esc(b.getGuestName())).append("</td><td>")
+                .append(Html.date(b.getArrivalDate())).append("</td><td>")
+                .append(b.getBedNumber() == null ? "-" : esc(b.getBedNumber())).append("</td><td><span class=\"badge ")
+                .append(b.getStatus()).append("\">").append(b.getStatus()).append("</span></td></tr>");
+        }
+        return html.append("</tbody></table>").toString();
     }
 
     private static String row(String label, String valueHtml) {
