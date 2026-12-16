@@ -3,6 +3,7 @@ package com.rbma.hostel;
 import com.rbma.hostel.controller.AuthController;
 import com.rbma.hostel.controller.BookingController;
 import com.rbma.hostel.controller.GuestPortalController;
+import com.rbma.hostel.controller.ReportController;
 import com.rbma.hostel.controller.RoomController;
 import com.rbma.hostel.db.Database;
 import com.rbma.hostel.db.DatabaseInitializer;
@@ -16,6 +17,7 @@ import com.rbma.hostel.security.GuestLookupLimiter;
 import com.rbma.hostel.service.AuthService;
 import com.rbma.hostel.service.BillingService;
 import com.rbma.hostel.service.BookingService;
+import com.rbma.hostel.service.ReportService;
 import com.rbma.hostel.service.RoomService;
 import com.rbma.hostel.view.ErrorView;
 import com.rbma.hostel.web.HttpApp;
@@ -67,6 +69,9 @@ public class HostelApp {
 
         // ----- guest portal (US-03), no login, limited failed lookups (R-08) -----
         new GuestPortalController(billingService, new GuestLookupLimiter(10, 15)).register(router);
+
+        // ----- occupancy report (US-05) -----
+        new ReportController(new ReportService(bedRepo)).register(router);
 
         new HttpApp(router, sessions).start(config.getInt("server.port", 8080));
     }

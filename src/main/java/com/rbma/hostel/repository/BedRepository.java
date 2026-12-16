@@ -53,6 +53,18 @@ public class BedRepository {
         db.update("UPDATE bed SET status = 'AVAILABLE' WHERE bed_id = ?", bedId);
     }
 
+    /** SD-4: all assignable beds (active beds in active rooms). */
+    public int countBeds() {
+        return db.queryInt("SELECT COUNT(*) FROM bed b JOIN room r ON r.room_id = b.room_id "
+                + "WHERE b.active = TRUE AND r.active = TRUE");
+    }
+
+    /** SD-4: beds that are occupied right now. */
+    public int countOccupiedBeds() {
+        return db.queryInt("SELECT COUNT(*) FROM bed b JOIN room r ON r.room_id = b.room_id "
+                + "WHERE b.active = TRUE AND r.active = TRUE AND b.status = 'OCCUPIED'");
+    }
+
     private static Bed map(ResultSet rs) throws SQLException {
         Bed bed = new Bed();
         bed.setBedId(rs.getInt("bed_id"));
