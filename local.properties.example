@@ -1,0 +1,5 @@
+# Copy this file to "local.properties" (same folder) and put YOUR MySQL password in it.
+# local.properties is in .gitignore, so your password is never pushed to GitHub.
+db.user=root
+db.password=YOUR_MYSQL_PASSWORD
+# server.port=8080
