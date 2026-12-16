@@ -1,6 +1,7 @@
 package com.rbma.hostel.controller;
 
 import com.rbma.hostel.domain.Booking;
+import com.rbma.hostel.service.BillingService;
 import com.rbma.hostel.service.BookingService;
 import com.rbma.hostel.service.BusinessException;
 import com.rbma.hostel.view.BookingDetailModel;
@@ -19,9 +20,11 @@ import java.time.format.DateTimeParseException;
 public class BookingController {
 
     private final BookingService bookingService;
+    private final BillingService billingService;
 
-    public BookingController(BookingService bookingService) {
+    public BookingController(BookingService bookingService, BillingService billingService) {
         this.bookingService = bookingService;
+        this.billingService = billingService;
     }
 
     public void register(Router router) {
@@ -31,6 +34,8 @@ public class BookingController {
         router.get("/dashboard", Access.STAFF, this::getPendingCheckIns);
         router.post("/bookings/{id}/check-in", Access.STAFF, this::checkIn);
         router.post("/bookings/{id}/check-out", Access.STAFF, this::checkOut);
+        router.post("/bookings/{id}/charges", Access.STAFF, this::addCharge);
+        router.post("/bookings/{id}/payments", Access.STAFF, this::recordPayment);
     }
 
     // ---------- US-11 ----------
@@ -61,6 +66,7 @@ public class BookingController {
             return Response.html(404, ErrorView.render(req, 404, e.getMessage()));
         }
         BookingDetailModel model = new BookingDetailModel(booking);
+        model.setBilling(billingService.getBillingSummary(booking.getBookingId()));
         return Response.html(BookingView.detail(req, model));
     }
 
@@ -100,6 +106,28 @@ public class BookingController {
             req.flash("error", e.getMessage());
         }
         return Response.redirect(back(req, "/bookings/" + id(req)));
+    }
+
+    // ---------- US-14, US-15 ----------
+
+    private Response addCharge(Request req) {
+        try {
+            billingService.addCharge(id(req), req.param("description"), req.param("amount"), req.user().staffId());
+            req.flash("success", "Charge added.");
+        } catch (BusinessException e) {
+            req.flash("error", e.getMessage());
+        }
+        return Response.redirect("/bookings/" + id(req));
+    }
+
+    private Response recordPayment(Request req) {
+        try {
+            billingService.recordPayment(id(req), req.param("amount"), req.param("method"));
+            req.flash("success", "Payment recorded.");
+        } catch (BusinessException e) {
+            req.flash("error", e.getMessage());
+        }
+        return Response.redirect("/bookings/" + id(req));
     }
 
     /** The booking ID from the URL, cleaned so it is safe to use in a redirect. */

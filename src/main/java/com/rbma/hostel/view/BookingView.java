@@ -3,6 +3,9 @@ package com.rbma.hostel.view;
 import static com.rbma.hostel.web.Html.esc;
 
 import com.rbma.hostel.domain.Booking;
+import com.rbma.hostel.domain.Charge;
+import com.rbma.hostel.domain.Payment;
+import com.rbma.hostel.service.BillingSummary;
 import com.rbma.hostel.web.Html;
 import com.rbma.hostel.web.Request;
 
@@ -68,7 +71,50 @@ public final class BookingView {
         }
         html.append("</div></section>");
         html.append("</div>");
+        html.append(billing(id, b, model.getBilling()));
         return Layout.page(req, "Booking " + b.getBookingId(), html.toString());
+    }
+
+    /** US-14 and US-15: charges, payments and the forms to add them. */
+    private static String billing(String id, Booking b, BillingSummary billing) {
+        StringBuilder html = new StringBuilder("<div class=\"row\"><section class=\"card\"><h2>Charges</h2><table>");
+        html.append("<thead><tr><th>Date</th><th>Description</th><th class=\"num\">Amount</th></tr></thead><tbody>");
+        for (Charge c : billing.charges()) {
+            html.append("<tr><td>").append(Html.dateTime(c.getAddedAt())).append("</td><td>").append(esc(c.getDescription()))
+                .append("</td><td class=\"num\">").append(Html.money(c.getAmount())).append("</td></tr>");
+        }
+        if (billing.charges().isEmpty()) {
+            html.append("<tr><td colspan=\"3\" class=\"muted\">No charges yet.</td></tr>");
+        }
+        html.append("</tbody><tfoot><tr><td colspan=\"2\">Total charges</td><td class=\"num\">")
+            .append(Html.money(billing.totalCharges())).append("</td></tr></tfoot></table>");
+        if (b.isInHouse()) {
+            html.append("<h2>Add charge</h2><form class=\"inline-fields\" method=\"post\" action=\"/bookings/")
+                .append(id).append("/charges\"><label>Description <input name=\"description\" required></label>")
+                .append("<label>Amount <input name=\"amount\" type=\"number\" step=\"0.01\" min=\"0.01\" required></label>")
+                .append("<button class=\"primary\">Add charge</button></form>");
+        }
+        html.append("</section><section class=\"card\"><h2>Payments</h2><table>")
+            .append("<thead><tr><th>Date</th><th>Method</th><th class=\"num\">Amount</th></tr></thead><tbody>");
+        for (Payment p : billing.payments()) {
+            html.append("<tr><td>").append(Html.dateTime(p.getPaidAt())).append("</td><td>").append(esc(p.getMethod()))
+                .append("</td><td class=\"num\">").append(Html.money(p.getAmount())).append("</td></tr>");
+        }
+        if (billing.payments().isEmpty()) {
+            html.append("<tr><td colspan=\"3\" class=\"muted\">No payments yet.</td></tr>");
+        }
+        html.append("</tbody><tfoot><tr><td colspan=\"2\">Balance due</td><td class=\"num\">")
+            .append(Html.money(billing.balance())).append("</td></tr></tfoot></table>");
+        if (b.isInHouse() && billing.balance().signum() > 0) {
+            html.append("<h2>Record payment</h2><form class=\"inline-fields\" method=\"post\" action=\"/bookings/")
+                .append(id).append("/payments\"><label>Amount <input name=\"amount\" type=\"number\" step=\"0.01\" ")
+                .append("min=\"0.01\" value=\"").append(Html.money(billing.balance())).append("\" required></label>")
+                .append("<label>Method <select name=\"method\"><option value=\"CASH\">Cash</option>")
+                .append("<option value=\"CARD\">Card (desk terminal)</option><option value=\"OTHER\">Other</option>")
+                .append("</select></label><button class=\"primary\">Record payment</button></form>");
+        }
+        html.append("</section></div>");
+        return html.toString();
     }
 
     private static String row(String label, String valueHtml) {

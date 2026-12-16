@@ -86,6 +86,11 @@ public class BookingRepository {
                 + "WHERE booking_id = ? AND status IN ('CHECKED_IN', 'PAYMENT_DUE')", LocalDateTime.now(), bookingId) == 1;
     }
 
+    /** CHECKED_IN <-> PAYMENT_DUE when the balance changes (Figure 7). */
+    public void updateStatus(String bookingId, BookingStatus status) {
+        db.update("UPDATE booking SET status = ? WHERE booking_id = ?", status, bookingId);
+    }
+
     private static Booking map(ResultSet rs) throws SQLException {
         Booking b = new Booking();
         b.setBookingId(rs.getString("booking_id"));
