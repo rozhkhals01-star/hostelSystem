@@ -1,0 +1,83 @@
+package com.rbma.hostel.repository;
+
+import com.rbma.hostel.db.Database;
+import com.rbma.hostel.domain.Booking;
+import com.rbma.hostel.domain.BookingStatus;
+import com.rbma.hostel.domain.Guest;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.LocalDateTime;
+import java.util.Optional;
+
+/** Reads and writes the booking and guest tables (Figure 9, BookingRepository). */
+public class BookingRepository {
+
+    private static final String SELECT = "SELECT b.*, g.full_name, g.passport_id, g.phone, bd.bed_number, r.room_number "
+            + "FROM booking b JOIN guest g ON g.guest_id = b.guest_id "
+            + "LEFT JOIN bed bd ON bd.bed_id = b.bed_id LEFT JOIN room r ON r.room_id = bd.room_id ";
+
+    private final Database db;
+
+    public BookingRepository(Database db) {
+        this.db = db;
+    }
+
+    // ---------- guests (US-11 AC4: a guest with the same passport/ID is reused) ----------
+
+    public Optional<Guest> findGuestByPassport(String passportId) {
+        return db.queryOne("SELECT * FROM guest WHERE passport_id = ?", rs -> {
+            Guest g = new Guest();
+            g.setGuestId(rs.getInt("guest_id"));
+            g.setFullName(rs.getString("full_name"));
+            g.setPassportId(rs.getString("passport_id"));
+            g.setPhone(rs.getString("phone"));
+            return g;
+        }, passportId);
+    }
+
+    public int insertGuest(Guest guest) {
+        int id = db.insertAndGetKey("INSERT INTO guest (full_name, passport_id, phone) VALUES (?, ?, ?)",
+                guest.getFullName(), guest.getPassportId(), guest.getPhone());
+        guest.setGuestId(id);
+        return id;
+    }
+
+    // ---------- bookings ----------
+
+    public boolean existsById(String bookingId) {
+        return db.queryInt("SELECT COUNT(*) FROM booking WHERE booking_id = ?", bookingId) > 0;
+    }
+
+    public void insert(Booking booking, Integer createdBy) {
+        db.update("INSERT INTO booking (booking_id, guest_id, created_by, arrival_date, arrival_time, status, created_at) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                booking.getBookingId(), booking.getGuestId(), createdBy, booking.getArrivalDate(),
+                booking.getArrivalTime(), booking.getStatus(), LocalDateTime.now());
+    }
+
+    /** SD-3 message 4 / findById(bookingId) in Figure 9. */
+    public Optional<Booking> findById(String bookingId) {
+        return db.queryOne(SELECT + "WHERE b.booking_id = ?", BookingRepository::map, bookingId);
+    }
+
+    private static Booking map(ResultSet rs) throws SQLException {
+        Booking b = new Booking();
+        b.setBookingId(rs.getString("booking_id"));
+        b.setStatus(BookingStatus.valueOf(rs.getString("status")));
+        b.setArrivalDate(Database.getDate(rs, "arrival_date"));
+        b.setArrivalTime(Database.getTime(rs, "arrival_time"));
+        b.setCheckInDate(Database.getDateTime(rs, "check_in_date"));
+        b.setCheckOutDate(Database.getDateTime(rs, "check_out_date"));
+        b.setCancelledAt(Database.getDateTime(rs, "cancelled_at"));
+        b.setNoShow(rs.getBoolean("no_show"));
+        b.setCreatedAt(Database.getDateTime(rs, "created_at"));
+        b.setGuestId(rs.getInt("guest_id"));
+        b.setGuestName(rs.getString("full_name"));
+        b.setPassportId(rs.getString("passport_id"));
+        b.setPhone(rs.getString("phone"));
+        b.setBedId(Database.getInteger(rs, "bed_id"));
+        b.setBedNumber(rs.getString("bed_number"));
+        b.setRoomNumber(rs.getString("room_number"));
+        return b;
+    }
+}

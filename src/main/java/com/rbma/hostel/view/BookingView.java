@@ -1,0 +1,77 @@
+package com.rbma.hostel.view;
+
+import static com.rbma.hostel.web.Html.esc;
+
+import com.rbma.hostel.domain.Booking;
+import com.rbma.hostel.web.Html;
+import com.rbma.hostel.web.Request;
+
+/** Booking pages: new booking (US-11), booking details and actions, search (US-16). */
+public final class BookingView {
+
+    private BookingView() {
+    }
+
+    /** US-11: register a booking. */
+    public static String form(Request req, FormState form) {
+        String body = """
+            <section class="card narrow">
+              <h1>New booking</h1>
+              %s
+              <form method="post" action="/bookings/new">
+                <label>Guest full name <input name="fullName" value="%s"%s></label>
+                <label>Passport / ID number <input name="passportId" value="%s"%s></label>
+                <label>Phone (optional) <input name="phone" value="%s"%s></label>
+                <label>Arrival date <input type="date" name="arrivalDate" value="%s"%s></label>
+                <label>Expected arrival time (optional) <input type="time" name="arrivalTime" value="%s"%s></label>
+                <div class="actions"><button class="primary">Save booking</button></div>
+              </form>
+              <p class="muted">If a guest with the same passport / ID number exists, that guest record is reused.</p>
+            </section>
+            """.formatted(Layout.errorBox(form.getError()),
+                form.value("fullName"), form.cls("fullName"),
+                form.value("passportId"), form.cls("passportId"),
+                form.value("phone"), form.cls("phone"),
+                form.value("arrivalDate"), form.cls("arrivalDate"),
+                form.value("arrivalTime"), form.cls("arrivalTime"));
+        return Layout.page(req, "New booking", body);
+    }
+
+    /** One booking with the actions that are allowed in its current state (Figure 7). */
+    public static String detail(Request req, BookingDetailModel model) {
+        Booking b = model.getBooking();
+        String id = esc(b.getBookingId());
+        StringBuilder html = new StringBuilder();
+        html.append("<h1>Booking ").append(id).append(" <span class=\"badge ").append(b.getStatus()).append("\">")
+            .append(b.getStatus()).append("</span></h1>");
+
+        html.append("<div class=\"row\"><section class=\"card\"><h2>Details</h2><dl class=\"details\">")
+            .append(row("Guest", esc(b.getGuestName())))
+            .append(row("Passport / ID", esc(b.getPassportId())))
+            .append(row("Phone", esc(b.getPhone() == null ? "-" : b.getPhone())))
+            .append(row("Arrival", Html.date(b.getArrivalDate())
+                    + (b.getArrivalTime() == null ? "" : " at " + Html.time(b.getArrivalTime()))))
+            .append(row("Bed", b.getBedNumber() == null ? "-" : esc(b.getBedNumber()) + " (room "
+                    + esc(b.getRoomNumber()) + ")"))
+            .append(row("Checked in", Html.dateTime(b.getCheckInDate())))
+            .append(row("Checked out", Html.dateTime(b.getCheckOutDate())));
+        if (b.getCancelledAt() != null) {
+            html.append(row(b.isNoShow() ? "No-show" : "Cancelled", Html.dateTime(b.getCancelledAt())));
+        }
+        html.append("</dl><div class=\"actions\">");
+        html.append("</div></section>");
+        html.append("</div>");
+        return Layout.page(req, "Booking " + b.getBookingId(), html.toString());
+    }
+
+    private static String row(String label, String valueHtml) {
+        return "<dt>" + label + "</dt><dd>" + valueHtml + "</dd>";
+    }
+
+    /** A button that sends a POST (optionally asking for confirmation first). */
+    static String post(String action, String label, String style, String confirm) {
+        String onSubmit = confirm == null ? "" : " onsubmit=\"return confirm('" + esc(confirm) + "')\"";
+        return "<form class=\"inline\" method=\"post\" action=\"" + action + "\"" + onSubmit + "><button class=\""
+                + style + "\">" + esc(label) + "</button></form>";
+    }
+}

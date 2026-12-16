@@ -1,0 +1,114 @@
+package com.rbma.hostel.service;
+
+import com.rbma.hostel.db.Database;
+import com.rbma.hostel.domain.Booking;
+import com.rbma.hostel.domain.BookingStatus;
+import com.rbma.hostel.domain.Guest;
+import com.rbma.hostel.repository.BedRepository;
+import com.rbma.hostel.repository.BookingRepository;
+import java.security.SecureRandom;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.format.DateTimeParseException;
+
+/**
+ * Business rules for bookings: create, check-in, check-out, cancel, search and change bed
+ * (UC-04 to UC-07, UC-10; Figure 9 BookingService). Follows the Booking state machine (Figure 7).
+ */
+public class BookingService {
+
+    /** Letters and digits that are easy to read (no 0/O or 1/I). */
+    private static final String ID_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+    private final SecureRandom random = new SecureRandom();
+    private final Database db;
+    private final BookingRepository bookingRepo;
+    private final BedRepository bedRepo;
+
+    public BookingService(Database db, BookingRepository bookingRepo, BedRepository bedRepo) {
+        this.db = db;
+        this.bookingRepo = bookingRepo;
+        this.bedRepo = bedRepo;
+    }
+
+    // ---------- US-11 create booking (UC-04) ----------
+
+    public Booking createBooking(String fullName, String passportId, String phone,
+                                 String arrivalDateText, String arrivalTimeText, Integer staffId) {
+        String name = fullName == null ? "" : fullName.trim();
+        String passport = passportId == null ? "" : passportId.trim().toUpperCase();
+        if (name.isEmpty()) {
+            throw new BusinessException("REQUIRED", "Guest name is required.", "fullName");
+        }
+        if (name.length() > 100) {
+            throw new BusinessException("INVALID", "Guest name is too long.", "fullName");
+        }
+        if (passport.isEmpty()) {
+            throw new BusinessException("REQUIRED", "Passport / ID number is required.", "passportId");
+        }
+        if (passport.length() > 50) {
+            throw new BusinessException("INVALID", "Passport / ID number is too long.", "passportId");
+        }
+        if (arrivalDateText == null || arrivalDateText.isBlank()) {
+            throw new BusinessException("REQUIRED", "Arrival date is required.", "arrivalDate");
+        }
+        LocalDate arrival;
+        try {
+            arrival = LocalDate.parse(arrivalDateText.trim());
+        } catch (DateTimeParseException e) {
+            throw new BusinessException("INVALID", "Arrival date is not a valid date.", "arrivalDate");
+        }
+        if (arrival.isBefore(LocalDate.now())) {
+            throw new BusinessException("PAST_DATE", "Arrival date cannot be in the past.", "arrivalDate");
+        }
+        LocalTime arrivalTime = null;
+        if (arrivalTimeText != null && !arrivalTimeText.isBlank()) {
+            try {
+                arrivalTime = LocalTime.parse(arrivalTimeText.trim());
+            } catch (DateTimeParseException e) {
+                throw new BusinessException("INVALID", "Arrival time is not valid (use HH:MM).", "arrivalTime");
+            }
+        }
+        String cleanPhone = phone == null || phone.isBlank() ? null : phone.trim();
+        LocalTime time = arrivalTime;
+
+        return db.inTransaction(() -> {
+            Guest guest = bookingRepo.findGuestByPassport(passport).orElseGet(() -> {
+                Guest g = new Guest();
+                g.setFullName(name);
+                g.setPassportId(passport);
+                g.setPhone(cleanPhone);
+                bookingRepo.insertGuest(g);
+                return g;
+            });
+            Booking booking = new Booking();
+            booking.setBookingId(newBookingId());
+            booking.setGuestId(guest.getGuestId());
+            booking.setArrivalDate(arrival);
+            booking.setArrivalTime(time);
+            booking.setStatus(BookingStatus.PENDING);
+            bookingRepo.insert(booking, staffId);
+            return getBooking(booking.getBookingId());
+        });
+    }
+
+    public Booking getBooking(String bookingId) {
+        String id = bookingId == null ? "" : bookingId.trim().toUpperCase();
+        Booking booking = bookingRepo.findById(id)
+                .orElseThrow(() -> new BusinessException("NOT_FOUND", "Booking " + id + " was not found."));
+        return booking;
+    }
+
+    /** Random, non-sequential booking ID such as B7KQ2MXA (risk R-08). */
+    private String newBookingId() {
+        String id;
+        do {
+            StringBuilder sb = new StringBuilder("B");
+            for (int i = 0; i < 7; i++) {
+                sb.append(ID_CHARS.charAt(random.nextInt(ID_CHARS.length())));
+            }
+            id = sb.toString();
+        } while (bookingRepo.existsById(id));
+        return id;
+    }
+}
