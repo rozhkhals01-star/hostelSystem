@@ -20,6 +20,7 @@ public final class Layout {
     /** The menu, in the order it is shown. Each feature adds its own entry. */
     public static List<MenuItem> menu(SessionUser user) {
         List<MenuItem> all = new ArrayList<>();
+        all.add(new MenuItem("Dashboard", "/dashboard", "Today's check-ins and guests in house", false));
         all.add(new MenuItem("New booking", "/bookings/new", "Register a walk-in or phone booking", false));
         all.add(new MenuItem("Beds", "/beds", "Free and occupied beds in each room", false));
         all.add(new MenuItem("Rooms", "/rooms", "Add and manage rooms", true));

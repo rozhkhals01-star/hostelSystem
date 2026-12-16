@@ -6,7 +6,9 @@ import com.rbma.hostel.domain.BookingStatus;
 import com.rbma.hostel.domain.Guest;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 /** Reads and writes the booking and guest tables (Figure 9, BookingRepository). */
@@ -58,6 +60,18 @@ public class BookingRepository {
     /** SD-3 message 4 / findById(bookingId) in Figure 9. */
     public Optional<Booking> findById(String bookingId) {
         return db.queryOne(SELECT + "WHERE b.booking_id = ?", BookingRepository::map, bookingId);
+    }
+
+    /** SD-1 message 4: bookings of one date with one status, sorted by arrival time (US-01 AC1). */
+    public List<Booking> findByDateAndStatus(LocalDate date, BookingStatus status) {
+        return db.query(SELECT + "WHERE b.arrival_date = ? AND b.status = ? "
+                + "ORDER BY b.arrival_time IS NULL, b.arrival_time, b.created_at", BookingRepository::map, date, status);
+    }
+
+    /** SD-1 message 15: PENDING -> CHECKED_IN with the assigned bed. */
+    public boolean activate(String bookingId, int bedId) {
+        return db.update("UPDATE booking SET status = 'CHECKED_IN', bed_id = ?, check_in_date = ? "
+                + "WHERE booking_id = ? AND status = 'PENDING'", bedId, LocalDateTime.now(), bookingId) == 1;
     }
 
     private static Booking map(ResultSet rs) throws SQLException {

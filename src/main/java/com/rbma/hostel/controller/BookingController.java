@@ -5,6 +5,7 @@ import com.rbma.hostel.service.BookingService;
 import com.rbma.hostel.service.BusinessException;
 import com.rbma.hostel.view.BookingDetailModel;
 import com.rbma.hostel.view.BookingView;
+import com.rbma.hostel.view.DashboardView;
 import com.rbma.hostel.view.ErrorView;
 import com.rbma.hostel.view.FormState;
 import com.rbma.hostel.web.Access;
@@ -12,6 +13,7 @@ import com.rbma.hostel.web.Request;
 import com.rbma.hostel.web.Response;
 import com.rbma.hostel.web.Router;
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 
 /** BookingController (Figure 9): bookings, check-in, check-out, billing actions, cancel, search, change bed. */
 public class BookingController {
@@ -26,6 +28,8 @@ public class BookingController {
         router.get("/bookings/new", Access.STAFF, this::newBookingForm);
         router.post("/bookings/new", Access.STAFF, this::createBooking);
         router.get("/bookings/{id}", Access.STAFF, this::showBooking);
+        router.get("/dashboard", Access.STAFF, this::getPendingCheckIns);
+        router.post("/bookings/{id}/check-in", Access.STAFF, this::checkIn);
     }
 
     // ---------- US-11 ----------
@@ -59,8 +63,40 @@ public class BookingController {
         return Response.html(BookingView.detail(req, model));
     }
 
+    // ---------- US-01 (SD-1) ----------
+
+    /** SD-1 messages 2-8: the pending check-ins of the selected date (today by default). */
+    private Response getPendingCheckIns(Request req) {
+        LocalDate date;
+        try {
+            date = req.param("date").isEmpty() ? LocalDate.now() : LocalDate.parse(req.param("date"));
+        } catch (DateTimeParseException e) {
+            date = LocalDate.now();
+        }
+        return Response.html(DashboardView.render(req, date, bookingService.findPendingCheckIns(date)));
+    }
+
+    /** SD-1 messages 9-21. */
+    private Response checkIn(Request req) {
+        try {
+            Booking b = bookingService.checkInGuest(id(req));
+            req.flash("success", "Checked in " + b.getGuestName() + ": bed " + b.getBedNumber() + " (room "
+                    + b.getRoomNumber() + ").");
+        } catch (BusinessException e) {
+            req.flash("error", e.getMessage());
+        }
+        return Response.redirect(back(req, "/bookings/" + id(req)));
+    }
+
     /** The booking ID from the URL, cleaned so it is safe to use in a redirect. */
     private static String id(Request req) {
         return req.pathParam("id").toUpperCase().replaceAll("[^A-Z0-9]", "");
+    }
+
+    /** Where to go after an action: the page the user came from, if it is a page of this site. */
+    private static String back(Request req, String fallback) {
+        String back = req.param("back");
+        return back.startsWith("/") && !back.startsWith("//") && !back.contains("\r") && !back.contains("\n")
+                ? back : fallback;
     }
 }

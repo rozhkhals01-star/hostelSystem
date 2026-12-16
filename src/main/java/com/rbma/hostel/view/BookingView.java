@@ -59,6 +59,9 @@ public final class BookingView {
             html.append(row(b.isNoShow() ? "No-show" : "Cancelled", Html.dateTime(b.getCancelledAt())));
         }
         html.append("</dl><div class=\"actions\">");
+        if (b.isPending()) {
+            html.append(post("/bookings/" + id + "/check-in", "Check in", "primary", null));
+        }
         html.append("</div></section>");
         html.append("</div>");
         return Layout.page(req, "Booking " + b.getBookingId(), html.toString());

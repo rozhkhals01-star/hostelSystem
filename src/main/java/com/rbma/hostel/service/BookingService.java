@@ -1,6 +1,7 @@
 package com.rbma.hostel.service;
 
 import com.rbma.hostel.db.Database;
+import com.rbma.hostel.domain.Bed;
 import com.rbma.hostel.domain.Booking;
 import com.rbma.hostel.domain.BookingStatus;
 import com.rbma.hostel.domain.Guest;
@@ -10,6 +11,8 @@ import java.security.SecureRandom;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
+import java.util.List;
+import java.util.Optional;
 
 /**
  * Business rules for bookings: create, check-in, check-out, cancel, search and change bed
@@ -110,5 +113,40 @@ public class BookingService {
             id = sb.toString();
         } while (bookingRepo.existsById(id));
         return id;
+    }
+
+    // ---------- US-01 daily check-ins and check-in (UC-05, UC-06, SD-1) ----------
+
+    /** SD-1 message 3. */
+    public List<Booking> findPendingCheckIns(LocalDate date) {
+        return bookingRepo.findByDateAndStatus(date, BookingStatus.PENDING);
+    }
+
+    /**
+     * SD-1 message 11. Assigns a free bed and activates the booking in ONE transaction.
+     * A bed is only marked occupied if it is still available; if another receptionist took it
+     * a moment earlier, the next free bed is tried. So a bed is never given twice (O4, risk R-06).
+     */
+    public Booking checkInGuest(String bookingId) {
+        return db.inTransaction(() -> {
+            Booking booking = getBooking(bookingId);
+            if (!booking.isPending()) {
+                throw new BusinessException("NOT_PENDING", "Only pending bookings can be checked in. This booking is "
+                        + booking.getStatus() + ".");
+            }
+            for (int attempt = 0; attempt < 100; attempt++) {
+                Optional<Bed> bed = bedRepo.findAvailableBed();
+                if (bed.isEmpty()) {
+                    break;
+                }
+                if (bedRepo.markOccupied(bed.get().getBedId())) {
+                    if (!bookingRepo.activate(booking.getBookingId(), bed.get().getBedId())) {
+                        throw new BusinessException("NOT_PENDING", "The booking was changed by someone else.");
+                    }
+                    return getBooking(booking.getBookingId());
+                }
+            }
+            throw new BusinessException("NO_BED", "No beds available");
+        });
     }
 }

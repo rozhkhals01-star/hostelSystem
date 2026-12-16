@@ -6,6 +6,7 @@ import com.rbma.hostel.domain.BedStatus;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Optional;
 
 /** Reads and writes the bed table (Figure 9, BedRepository). */
 public class BedRepository {
@@ -29,6 +30,22 @@ public class BedRepository {
     public List<Bed> findByRoom(int roomId) {
         return db.query(SELECT + "WHERE b.room_id = ? AND b.active = TRUE ORDER BY b.bed_id", BedRepository::map,
                 roomId);
+    }
+
+    /** SD-1 message 12: the first free bed in an active room (lowest floor and room first). */
+    public Optional<Bed> findAvailableBed() {
+        return db.queryOne(SELECT + "WHERE b.status = 'AVAILABLE' AND b.active = TRUE AND r.active = TRUE "
+                + "ORDER BY r.floor_no, r.room_number, b.bed_id LIMIT 1", BedRepository::map);
+    }
+
+    /**
+     * SD-1 message 14. Only succeeds if the bed is STILL available. The database locks the row,
+     * so if two receptionists try the same bed at the same moment only one UPDATE changes it
+     * and the other returns false (objective O4, risk R-06).
+     */
+    public boolean markOccupied(int bedId) {
+        return db.update("UPDATE bed SET status = 'OCCUPIED' WHERE bed_id = ? AND status = 'AVAILABLE' "
+                + "AND active = TRUE", bedId) == 1;
     }
 
     private static Bed map(ResultSet rs) throws SQLException {
