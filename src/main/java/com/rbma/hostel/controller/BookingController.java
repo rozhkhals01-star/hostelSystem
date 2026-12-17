@@ -39,6 +39,7 @@ public class BookingController {
         router.post("/bookings/{id}/cancel", Access.STAFF, this::cancel);
         router.post("/bookings/{id}/no-show", Access.STAFF, this::noShow);
         router.get("/bookings/search", Access.STAFF, this::search);
+        router.post("/bookings/{id}/change-bed", Access.STAFF, this::changeBed);
     }
 
     // ---------- US-11 ----------
@@ -70,6 +71,9 @@ public class BookingController {
         }
         BookingDetailModel model = new BookingDetailModel(booking);
         model.setBilling(billingService.getBillingSummary(booking.getBookingId()));
+        if (booking.isInHouse()) {
+            model.setFreeBeds(bookingService.findFreeBeds());
+        }
         return Response.html(BookingView.detail(req, model));
     }
 
@@ -160,6 +164,19 @@ public class BookingController {
     private Response search(Request req) {
         String term = req.param("q");
         return Response.html(BookingView.search(req, term, bookingService.search(term)));
+    }
+
+    // ---------- US-13 ----------
+
+    private Response changeBed(Request req) {
+        try {
+            Booking b = bookingService.changeBed(id(req), req.param("bedId"));
+            req.flash("success", b.getGuestName() + " moved to bed " + b.getBedNumber() + " (room "
+                    + b.getRoomNumber() + ").");
+        } catch (BusinessException e) {
+            req.flash("error", e.getMessage());
+        }
+        return Response.redirect("/bookings/" + id(req));
     }
 
     /** The booking ID from the URL, cleaned so it is safe to use in a redirect. */

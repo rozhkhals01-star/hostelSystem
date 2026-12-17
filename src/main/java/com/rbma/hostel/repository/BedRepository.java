@@ -65,6 +65,41 @@ public class BedRepository {
                 + "WHERE b.active = TRUE AND r.active = TRUE AND b.status = 'OCCUPIED'");
     }
 
+    public int countOccupiedInRoom(int roomId) {
+        return db.queryInt("SELECT COUNT(*) FROM bed WHERE room_id = ? AND active = TRUE AND status = 'OCCUPIED'",
+                roomId);
+    }
+
+    /** All beds ever created for the room, including deactivated ones (used for new bed numbers). */
+    public int countAllInRoom(int roomId) {
+        return db.queryInt("SELECT COUNT(*) FROM bed WHERE room_id = ?", roomId);
+    }
+
+    /** Turns deactivated beds back on (when capacity goes up). Returns how many were reactivated. */
+    public int reactivateBeds(int roomId, int count) {
+        List<Integer> ids = db.query("SELECT bed_id FROM bed WHERE room_id = ? AND active = FALSE ORDER BY bed_id "
+                + "LIMIT ?", rs -> rs.getInt(1), roomId, count);
+        for (int id : ids) {
+            db.update("UPDATE bed SET active = TRUE, status = 'AVAILABLE' WHERE bed_id = ?", id);
+        }
+        return ids.size();
+    }
+
+    /** Deactivates free beds (when capacity goes down). Occupied beds are never touched. */
+    public void deactivateFreeBeds(int roomId, int count) {
+        List<Integer> ids = db.query("SELECT bed_id FROM bed WHERE room_id = ? AND active = TRUE "
+                + "AND status = 'AVAILABLE' ORDER BY bed_id DESC LIMIT ?", rs -> rs.getInt(1), roomId, count);
+        for (int id : ids) {
+            db.update("UPDATE bed SET active = FALSE WHERE bed_id = ?", id);
+        }
+    }
+
+    /** Free beds in active rooms, for the "change bed" list (US-13). */
+    public List<Bed> findFreeBeds() {
+        return db.query(SELECT + "WHERE b.status = 'AVAILABLE' AND b.active = TRUE AND r.active = TRUE "
+                + "ORDER BY r.floor_no, r.room_number, b.bed_id", BedRepository::map);
+    }
+
     private static Bed map(ResultSet rs) throws SQLException {
         Bed bed = new Bed();
         bed.setBedId(rs.getInt("bed_id"));

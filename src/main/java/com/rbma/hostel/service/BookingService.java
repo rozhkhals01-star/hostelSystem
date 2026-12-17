@@ -215,4 +215,35 @@ public class BookingService {
         }
         return bookingRepo.search(term.trim());
     }
+
+    // ---------- US-13 change bed (UC-06) ----------
+
+    public List<Bed> findFreeBeds() {
+        return bedRepo.findFreeBeds();
+    }
+
+    /** Moves an in-house guest to another free bed. The old bed becomes available (US-13 AC1). */
+    public Booking changeBed(String bookingId, String newBedIdText) {
+        int newBedId;
+        try {
+            newBedId = Integer.parseInt(newBedIdText.trim());
+        } catch (NumberFormatException e) {
+            throw new BusinessException("REQUIRED", "Choose the new bed.", "bedId");
+        }
+        return db.inTransaction(() -> {
+            Booking booking = getBooking(bookingId);
+            if (!booking.isInHouse()) {
+                throw new BusinessException("NOT_IN_HOUSE", "Only checked-in guests can change bed.");
+            }
+            if (booking.getBedId() != null && booking.getBedId() == newBedId) {
+                throw new BusinessException("SAME_BED", "The guest is already in this bed.");
+            }
+            if (!bedRepo.markOccupied(newBedId)) {
+                throw new BusinessException("BED_OCCUPIED", "That bed is not free. Choose another bed.");
+            }
+            bedRepo.markAvailable(booking.getBedId());
+            bookingRepo.updateBed(booking.getBookingId(), newBedId);
+            return getBooking(booking.getBookingId());
+        });
+    }
 }
