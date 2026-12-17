@@ -24,3 +24,6 @@ out/
 Thumbs.db
 
 !local.properties.example
+
+# Database backups (NFR-08) stay on the server, not in Git
+backups/
