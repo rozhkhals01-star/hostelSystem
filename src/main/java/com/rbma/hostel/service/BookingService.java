@@ -46,18 +46,9 @@ public class BookingService {
                                  String arrivalDateText, String arrivalTimeText, Integer staffId) {
         String name = fullName == null ? "" : fullName.trim();
         String passport = passportId == null ? "" : passportId.trim().toUpperCase();
-        if (name.isEmpty()) {
-            throw new BusinessException("REQUIRED", "Guest name is required.", "fullName");
-        }
-        if (name.length() > 100) {
-            throw new BusinessException("INVALID", "Guest name is too long.", "fullName");
-        }
-        if (passport.isEmpty()) {
-            throw new BusinessException("REQUIRED", "Passport / ID number is required.", "passportId");
-        }
-        if (passport.length() > 50) {
-            throw new BusinessException("INVALID", "Passport / ID number is too long.", "passportId");
-        }
+        requireText(name, 100, "fullName", "Guest name is required.", "Guest name is too long.");
+        requireText(passport, 50, "passportId", "Passport / ID number is required.",
+                "Passport / ID number is too long.");
         if (arrivalDateText == null || arrivalDateText.isBlank()) {
             throw new BusinessException("REQUIRED", "Arrival date is required.", "arrivalDate");
         }
@@ -99,6 +90,16 @@ public class BookingService {
             bookingRepo.insert(booking, staffId);
             return getBooking(booking.getBookingId());
         });
+    }
+
+    private static void requireText(String value, int maxLength, String field,
+                                    String requiredMessage, String lengthMessage) {
+        if (value.isEmpty()) {
+            throw new BusinessException("REQUIRED", requiredMessage, field);
+        }
+        if (value.length() > maxLength) {
+            throw new BusinessException("INVALID", lengthMessage, field);
+        }
     }
 
     public Booking getBooking(String bookingId) {
