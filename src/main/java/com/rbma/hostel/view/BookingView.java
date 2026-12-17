@@ -2,6 +2,7 @@ package com.rbma.hostel.view;
 
 import static com.rbma.hostel.web.Html.esc;
 
+import com.rbma.hostel.domain.Bed;
 import com.rbma.hostel.domain.Booking;
 import com.rbma.hostel.domain.Charge;
 import com.rbma.hostel.domain.Payment;
@@ -75,6 +76,21 @@ public final class BookingView {
             html.append(post("/bookings/" + id + "/check-out", "Check out", "primary", "Check out this guest?"));
         }
         html.append("</div></section>");
+        if (b.isInHouse()) {
+            html.append("<section class=\"card\"><h2>Change bed</h2>");
+            if (model.getFreeBeds().isEmpty()) {
+                html.append("<p class=\"muted\">There are no free beds to move to.</p>");
+            } else {
+                html.append("<form method=\"post\" action=\"/bookings/").append(id).append("/change-bed\">")
+                    .append("<label>New bed <select name=\"bedId\">");
+                for (Bed bed : model.getFreeBeds()) {
+                    html.append("<option value=\"").append(bed.getBedId()).append("\">").append(esc(bed.getBedNumber()))
+                        .append(" (room ").append(esc(bed.getRoomNumber())).append(")</option>");
+                }
+                html.append("</select></label><button>Move guest</button></form>");
+            }
+            html.append("</section>");
+        }
         html.append("</div>");
         html.append(billing(id, b, model.getBilling()));
         return Layout.page(req, "Booking " + b.getBookingId(), html.toString());

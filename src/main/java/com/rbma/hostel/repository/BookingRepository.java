@@ -18,6 +18,9 @@ public class BookingRepository {
             + "FROM booking b JOIN guest g ON g.guest_id = b.guest_id "
             + "LEFT JOIN bed bd ON bd.bed_id = b.bed_id LEFT JOIN room r ON r.room_id = bd.room_id ";
 
+    private static final String EXPIRED = "(status = 'COMPLETED' AND check_out_date < ?) "
+            + "OR (status = 'CANCELLED' AND cancelled_at < ?)";
+
     private final Database db;
 
     public BookingRepository(Database db) {
@@ -103,6 +106,43 @@ public class BookingRepository {
         return db.query(SELECT + "WHERE b.booking_id = ? OR LOWER(g.full_name) LIKE ? "
                 + "ORDER BY b.arrival_date DESC, b.created_at DESC LIMIT 100", BookingRepository::map,
                 term.toUpperCase(), like);
+    }
+
+    // ---------- US-17 / NFR-05: data retention ----------
+
+    /** Bookings completed or cancelled before the cutoff (their data must be deleted). */
+    public int countExpired(LocalDateTime cutoff) {
+        return db.queryInt("SELECT COUNT(*) FROM booking WHERE " + EXPIRED, cutoff, cutoff);
+    }
+
+    /** Deletes expired bookings. Their charges and payments are deleted with them (ON DELETE CASCADE). */
+    public int deleteExpired(LocalDateTime cutoff) {
+        db.update("DELETE FROM charge WHERE booking_id IN (SELECT booking_id FROM booking WHERE " + EXPIRED + ")",
+                cutoff, cutoff);
+        db.update("DELETE FROM payment WHERE booking_id IN (SELECT booking_id FROM booking WHERE " + EXPIRED + ")",
+                cutoff, cutoff);
+        return db.update("DELETE FROM booking WHERE " + EXPIRED, cutoff, cutoff);
+    }
+
+    /** Guests that no longer have any booking (their tracking data is deleted too). */
+    public int countGuestsWithoutBookings() {
+        return db.queryInt("SELECT COUNT(*) FROM guest WHERE guest_id NOT IN (SELECT guest_id FROM booking)");
+    }
+
+    public int deleteGuestsWithoutBookings() {
+        return db.update("DELETE FROM guest WHERE guest_id NOT IN (SELECT guest_id FROM booking)");
+    }
+
+    /** Counts what the retention job will delete, for a dry run. */
+    public int countExpiredGuests(LocalDateTime cutoff) {
+        return db.queryInt("SELECT COUNT(*) FROM guest g WHERE EXISTS (SELECT 1 FROM booking WHERE guest_id = g.guest_id) "
+                + "AND NOT EXISTS (SELECT 1 FROM booking WHERE guest_id = g.guest_id AND NOT (" + EXPIRED + "))",
+                cutoff, cutoff);
+    }
+
+    /** US-13: moves the booking to another bed. */
+    public void updateBed(String bookingId, int bedId) {
+        db.update("UPDATE booking SET bed_id = ? WHERE booking_id = ?", bedId, bookingId);
     }
 
     private static Booking map(ResultSet rs) throws SQLException {
