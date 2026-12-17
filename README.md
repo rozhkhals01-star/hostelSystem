@@ -50,3 +50,17 @@ hostelSystem/
 ├── db/                  # MySQL database schema and seed scripts
 ├── CODING_STANDARD.md   # Team Java coding and Git workflow rules
 └── README.md            # Project documentation
+
+
+## Prerequisites
+
+- **Java:** JDK 17 or 21
+- **Database:** MySQL 8.0+
+- **IDE:** Visual Studio Code with the **Extension Pack for Java** (includes Maven and JUnit support)
+
+## How to Install & Set Up
+
+1. **Clone the repository:**
+   ```bash
+   git clone [https://github.com/rozhkhals01-star/hostelSystem.git](https://github.com/rozhkhals01-star/hostelSystem.git)
+   cd hostelSystem
