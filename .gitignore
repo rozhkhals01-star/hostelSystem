@@ -16,6 +16,8 @@ out/
 .env
 *.properties
 !application.example.properties
+# app defaults (no secrets) must be in Git, otherwise the app has no database URL
+!src/main/resources/config.properties
 
 # OS files
 .DS_Store
