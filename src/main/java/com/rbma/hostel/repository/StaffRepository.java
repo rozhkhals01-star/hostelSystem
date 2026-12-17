@@ -7,6 +7,7 @@ import com.rbma.hostel.domain.Role;
 import com.rbma.hostel.domain.Staff;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.List;
 import java.util.Optional;
 
 /** Reads and writes the staff table. No business rules here (architecture layer 3). */
@@ -36,6 +37,22 @@ public class StaffRepository {
                 staff.isActive(), shift, accessLevel);
         staff.setStaffId(id);
         return id;
+    }
+
+    public List<Staff> findAll() {
+        return db.query("SELECT * FROM staff ORDER BY active DESC, full_name", StaffRepository::map);
+    }
+
+    public boolean existsByUsername(String username) {
+        return db.queryInt("SELECT COUNT(*) FROM staff WHERE username = ?", username) > 0;
+    }
+
+    public Optional<Staff> findById(int staffId) {
+        return db.queryOne("SELECT * FROM staff WHERE staff_id = ?", StaffRepository::map, staffId);
+    }
+
+    public boolean setActive(int staffId, boolean active) {
+        return db.update("UPDATE staff SET active = ? WHERE staff_id = ?", active, staffId) == 1;
     }
 
     private static Staff map(ResultSet rs) throws SQLException {

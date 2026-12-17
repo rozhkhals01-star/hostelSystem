@@ -3,8 +3,10 @@ package com.rbma.hostel.service;
 import com.rbma.hostel.domain.Manager;
 import com.rbma.hostel.domain.Receptionist;
 import com.rbma.hostel.domain.Staff;
+import com.rbma.hostel.domain.Role;
 import com.rbma.hostel.repository.StaffRepository;
 import com.rbma.hostel.security.PasswordHasher;
+import java.util.List;
 import java.util.Optional;
 import java.util.logging.Logger;
 
@@ -54,5 +56,47 @@ public class AuthService {
 
         LOG.warning("Created default accounts manager/manager123 and reception/reception123. "
                 + "Change them before real use.");
+    }
+
+    // ---------- US-08: staff accounts (manager only) ----------
+
+    public List<Staff> listStaff() {
+        return staffRepo.findAll();
+    }
+
+    public Staff createStaff(String fullName, String username, String roleText, String tempPassword) {
+        if (fullName.isBlank()) {
+            throw new BusinessException("REQUIRED", "Full name is required.", "fullName");
+        }
+        if (!username.matches("[A-Za-z0-9._-]{3,50}")) {
+            throw new BusinessException("INVALID", "Username must be 3-50 letters, digits, dots, dashes or underscores.",
+                    "username");
+        }
+        if (tempPassword.length() < 8) {
+            throw new BusinessException("INVALID", "Temporary password must have at least 8 characters.", "password");
+        }
+        if (staffRepo.existsByUsername(username)) {
+            throw new BusinessException("DUPLICATE", "The username \"" + username + "\" already exists.", "username");
+        }
+        Staff staff;
+        try {
+            staff = Role.valueOf(roleText) == Role.MANAGER ? new Manager() : new Receptionist();
+        } catch (IllegalArgumentException e) {
+            throw new BusinessException("INVALID", "Choose a role.", "role");
+        }
+        staff.setFullName(fullName.trim());
+        staff.setUsername(username);
+        staff.setPasswordHash(hasher.hash(tempPassword));
+        staffRepo.insert(staff);
+        return staff;
+    }
+
+    public void deactivateStaff(int staffId, int currentStaffId) {
+        if (staffId == currentStaffId) {
+            throw new BusinessException("INVALID", "You cannot deactivate your own account.");
+        }
+        if (!staffRepo.setActive(staffId, false)) {
+            throw new BusinessException("NOT_FOUND", "Staff account not found.");
+        }
     }
 }

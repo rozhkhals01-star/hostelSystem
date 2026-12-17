@@ -26,6 +26,7 @@ public final class Layout {
         all.add(new MenuItem("Beds", "/beds", "Free and occupied beds in each room", false));
         all.add(new MenuItem("Rooms", "/rooms", "Add and manage rooms", true));
         all.add(new MenuItem("Occupancy", "/report", "Real-time daily occupancy report", true));
+        all.add(new MenuItem("Staff", "/staff", "Create and deactivate staff accounts", true));
         List<MenuItem> visible = new ArrayList<>();
         for (MenuItem item : all) {
             if (user != null && (!item.managerOnly() || user.isManager())) {
